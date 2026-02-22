@@ -97,7 +97,7 @@
 
   #define PRODUCT_H32_V4      0xC3
   #define BOARD_HELTEC32_V4   0x3F
-  #define MODEL_C8            0xC8 // Heltec Lora32 v3, 850-950 MHz, 28dBm
+  #define MODEL_C8            0xC8 // Heltec Lora32 v4, 850-950 MHz, 28dBm
 
   #define PRODUCT_HELTEC_T114 0xC2 // Heltec Mesh Node T114
   #define BOARD_HELTEC_T114   0x3C
