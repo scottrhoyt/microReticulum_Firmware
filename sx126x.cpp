@@ -336,6 +336,14 @@ int sx126x::begin(long frequency) {
   setTxPower(2);
   enableCrc();
   writeRegister(REG_LNA_6X, 0x96); // Set LNA boost
+
+  #if BOARD_MODEL == BOARD_HELTEC32_V4
+    // Undocumented Semtech register: ensures SX1262 properly
+    // returns to RX state after TX when paired with GC1109 FEM.
+    // Without this, the radio exhibits RX deafness after transmit.
+    // Reference: MeshCore PR #1398
+    writeRegister(0x8B5, readRegister(0x8B5) | 0x01);
+  #endif
   uint8_t basebuf[2] = {0}; // Set base addresses
   executeOpcode(OP_BUFFER_BASE_ADDR_6X, basebuf, 2);
 
