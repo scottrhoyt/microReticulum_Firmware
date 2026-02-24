@@ -744,6 +744,13 @@ void sx126x::setSignalBandwidth(long sbw) {
 
   handleLowDataRate();
   setModulationParams(_sf, _bw, _cr, _ldro);
+
+  // WORKAROUND - Modulation Quality with 500 kHz LoRa Bandwidth
+  // See DS_SX1261-2_V1.2 datasheet chapter 15.1
+  uint8_t reg_0x0889 = readRegister(0x0889);
+  if (_bw == 0x06) { writeRegister(0x0889, reg_0x0889 & 0xFB); } // 500 kHz: clear bit 2
+  else             { writeRegister(0x0889, reg_0x0889 | 0x04); }  // Other: set bit 2
+
   optimizeModemSensitivity();
 }
 
