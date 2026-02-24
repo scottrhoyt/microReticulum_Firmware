@@ -353,16 +353,11 @@ int sx126x::begin(long frequency) {
       pinMode(LORA_PA_CSD, OUTPUT);
       digitalWrite(LORA_PA_CSD, HIGH);
 
-      // Keep PA CPS low until actual
-      // transmit. Does it save power?
-      // Who knows? Will have to measure.
-      // Note from the future: Nope.
-      // Power consumption is the same,
-      // and turning it on and off is
-      // not something that it likes.
-      // Keeping it high for now.
+      // Start with PA CPS low (bypassed)
+      // since we begin in receive mode.
+      // CPS is driven HIGH only during TX.
       pinMode(LORA_PA_CPS, OUTPUT);
-      digitalWrite(LORA_PA_CPS, HIGH);
+      digitalWrite(LORA_PA_CPS, LOW);
 
       // On Heltec V4, the PA CTX pin
       // is driven by the SX1262 DIO2
@@ -379,11 +374,7 @@ void sx126x::end() { sleep(); SPI.end(); _preinit_done = false; }
 int sx126x::beginPacket(int implicitHeader) {
   #if HAS_LORA_PA
     #if LORA_PA_GC1109
-      // Enable PA CPS for transmit
-      // digitalWrite(LORA_PA_CPS, HIGH);
-      // Disabled since we're keeping it
-      // on permanently as long as the
-      // radio is powered up.
+      digitalWrite(LORA_PA_CPS, HIGH);
     #endif
   #endif
 
@@ -425,6 +416,12 @@ int sx126x::endPacket() {
   mask[0] = 0x00;
   mask[1] = IRQ_TX_DONE_MASK_6X;
   executeOpcode(OP_CLEAR_IRQ_STATUS_6X, mask, 2);
+  #if HAS_LORA_PA
+    #if LORA_PA_GC1109
+      digitalWrite(LORA_PA_CPS, LOW);
+    #endif
+  #endif
+
   if (timed_out) { return 0; } else { return 1; }
 }
 
@@ -596,13 +593,7 @@ void sx126x::onReceive(void(*callback)(int)){
 void sx126x::receive(int size) {
   #if HAS_LORA_PA
     #if LORA_PA_GC1109
-      // Disable PA CPS for receive
-      // digitalWrite(LORA_PA_CPS, LOW);
-      // That turned out to be a bad idea.
-      // The LNA goes wonky if it's toggled
-      // on and off too quickly. We'll keep
-      // it on permanently, as long as the
-      // radio is powered up.
+      digitalWrite(LORA_PA_CPS, LOW);
     #endif
   #endif
 
