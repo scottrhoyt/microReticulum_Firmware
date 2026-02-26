@@ -335,7 +335,7 @@ int sx126x::begin(long frequency) {
   setFrequency(frequency);
   setTxPower(2);
   enableCrc();
-  writeRegister(REG_LNA_6X, 0x96); // Set LNA boost
+  optimizeModemSensitivity();
 
   #if BOARD_MODEL == BOARD_HELTEC32_V4
     // Undocumented Semtech register: ensures SX1262 properly
@@ -460,9 +460,15 @@ bool sx126x::dcd() {
     }
   }
 
-  // TODO: Maybe there's a way of unlatching the RSSI
-  // status without re-activating receive mode?
-  if (false_preamble_detected) { sx126x_modem.receive(); false_preamble_detected = false; }
+  // Debounce false preamble resets to avoid receiver thrashing
+  if (false_preamble_detected) {
+    static uint32_t last_rx_reset = 0;
+    if (now - last_rx_reset > 100) {
+      sx126x_modem.receive();
+      last_rx_reset = now;
+    }
+    false_preamble_detected = false;
+  }
   return carrier_detected;
 }
 
@@ -727,8 +733,12 @@ void sx126x::handleLowDataRate() {
     else { _ldro = 0x00; lora_low_datarate = false; }
 }
 
-// TODO: Check if there's anything the sx1262 can do here
-void sx126x::optimizeModemSensitivity(){ }
+void sx126x::optimizeModemSensitivity() {
+  writeRegister(REG_LNA_6X, 0x96); // Set LNA boost
+  // Preserve RX gain setting in retention memory (SX1262 DS section 9.6)
+  uint8_t retention = readRegister(0x029F);
+  writeRegister(0x029F, retention | 0x08);
+}
 
 void sx126x::setSignalBandwidth(long sbw) {
   if (sbw <= 7.8E3)        { _bw = 0x00; }

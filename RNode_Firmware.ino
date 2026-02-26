@@ -111,14 +111,12 @@ public:
 	}
 protected:
 	virtual void handle_incoming(const RNS::Bytes& data) {
-    TRACEF("LoRaInterface.handle_incoming: (%u bytes) data: %s", data.size(), data.toHex().c_str());
-    TRACE("LoRaInterface.handle_incoming: sending packet to rns...");
+    TRACEF("LoRaInterface.handle_incoming: %u bytes", data.size());
     InterfaceImpl::handle_incoming(data);
   }
 	virtual void send_outgoing(const RNS::Bytes& data) {
     // CBA NOTE header will be addded later by transmit function
-    TRACEF("LoRaInterface.send_outgoing: (%u bytes) data: %s", data.size(), data.toHex().c_str());
-    TRACE("LoRaInterface.send_outgoing: adding packet to outgoing queue...");
+    TRACEF("LoRaInterface.send_outgoing: %u bytes", data.size());
     for (size_t i = 0; i < data.size(); i++) {
         if (queue_height < CONFIG_QUEUE_MAX_LENGTH && queued_bytes < CONFIG_QUEUE_SIZE) {
             queued_bytes++;
@@ -154,19 +152,12 @@ protected:
 
 // CBA logger callback
 void on_log(const char* msg, RNS::LogLevel level) {
-/*
-	Serial.print(RNS::getTimeString());
-	Serial.print(" [");
-	Serial.print(RNS::getLevelName(level));
-	Serial.print("] ");
-	Serial.println(msg);
-	Serial.flush();
-*/
-  String line = RNS::getTimeString() + String(" [") + RNS::getLevelName(level) + "] " + msg + "\n";
-	Serial.print(line);
-	Serial.flush();
+  Serial.print(RNS::getLevelName(level));
+  Serial.print("] ");
+  Serial.println(msg);
 
 #ifdef HAS_SDCARD
+  String line = RNS::getTimeString() + String(" [") + RNS::getLevelName(level) + "] " + msg + "\n";
 	File file = SD.open("/logfile.txt", FILE_APPEND);
 	if (file) {
     file.write((uint8_t*)line.c_str(), line.length());
@@ -618,7 +609,7 @@ void setup() {
         HEAD("RNS transport mode is DISABLED", RNS::LOG_INFO);
         HEAD("Configure TNC mode with radio configuration to enable RNS transport", RNS::LOG_INFO);
       }
-      //RNS::loglevel(RNS::LOG_NONE);
+      RNS::loglevel(RNS::LOG_WARNING);
     }
     else {
       HEAD("RNS is inoperable because hardware is not ready!", RNS::LOG_ERROR);
@@ -646,19 +637,7 @@ inline void kiss_write_packet() {
 #ifdef HAS_RNS
   TRACEF("Received %d byte packet", host_write_len);
   // CBA send packet received over LoRa to RNS in addition to connected client
-  // CBA RESERVE
-  //RNS::Bytes data();
-  RNS::Bytes data(512);
-  for (uint16_t i = 0; i < host_write_len; i++) {
-    #if MCU_VARIANT == MCU_NRF52
-      portENTER_CRITICAL();
-      uint8_t byte = pbuf[i];
-      portEXIT_CRITICAL();
-    #else
-      uint8_t byte = pbuf[i];
-    #endif
-    data << byte;
-  }
+  RNS::Bytes data(pbuf, host_write_len);
   lora_interface.handle_incoming(data);
 #endif
 
@@ -1983,8 +1962,7 @@ void tx_queue_handler() {
             cw_wait_passed += millis()-cw_wait_start; cw_wait_start   = millis();
             if (cw_wait_passed < cw_wait_target) { return; }                      // Contention window wait time has not yet passed, continue waiting
             else {                                                                // Wait time has passed, flush the queue
-              bool should_flush = !lora_limit_rate && !lora_guard_rate;
-              if (should_flush) { flush_queue(); } else { pop_queue(); }
+              pop_queue();
               cw_wait_passed = 0; csma_cw = -1; difs_wait_start = -1; }
           }
         }
@@ -1996,13 +1974,6 @@ void tx_queue_handler() {
 void work_while_waiting() { loop(); }
 
 void loop() {
-
-#ifdef HAS_RNS
-  // CBA
-  if (reticulum) {
-	  reticulum.loop();
-  }
-#endif
 
   if (radio_online) {
     #if MCU_VARIANT == MCU_ESP32
@@ -2049,7 +2020,13 @@ void loop() {
 
     tx_queue_handler();
     check_modem_status();
-  
+
+#ifdef HAS_RNS
+    if (reticulum) {
+      reticulum.loop();
+    }
+#endif
+
   } else {
     if (hw_ready) {
       if (console_active) {
