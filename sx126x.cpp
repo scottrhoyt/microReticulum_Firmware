@@ -316,9 +316,9 @@ int sx126x::begin(long frequency) {
   if (!_preinit_done) { if (!preInit()) { return false; } }
   if (_rxen != -1) { pinMode(_rxen, OUTPUT); }
 
+  enableTCXO();
   calibrate();
   calibrate_image(frequency);
-  enableTCXO();
   loraMode();
   standby();
 
